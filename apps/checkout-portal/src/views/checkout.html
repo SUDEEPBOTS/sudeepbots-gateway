@@ -1567,31 +1567,35 @@
     function applyDynamicTheme(branding) {
       if (!branding) return;
       lastBranding = branding;
-      let primary = branding.primaryColor || '#0b63e5';
+      let primary = branding.primaryColor || '#0a84ff';
       if (isHighContrast()) primary = darkenToContrast(primary, 7);
       const darkPrimary = adjustHexColor(primary, -25);
       const root = document.documentElement;
+      const requestedMode = new URLSearchParams(window.location.search).get('theme');
 
       root.style.setProperty('--ypg-blue', primary);
       root.style.setProperty('--ypg-blue-dark', darkPrimary);
 
-      const theme = branding.headerTheme || 'gradient';
       const headerEl = document.querySelector('.ypg-header');
       const sidebarEl = document.querySelector('.ypg-pc-sidebar');
 
-      if (theme === 'solid') {
+      if (requestedMode === 'light') {
+        root.setAttribute('data-theme', 'light');
+        root.style.setProperty('--ypg-header-gradient', '#181a20');
+        if (headerEl) headerEl.style.background = '#181a20';
+        if (sidebarEl) sidebarEl.style.background = '#181a20';
+        return;
+      }
+
+      const theme = branding.headerTheme || 'dark';
+      if (theme === 'solid' && primary !== '#2563eb' && primary !== '#0b63e5') {
         root.style.setProperty('--ypg-header-gradient', primary);
         if (headerEl) headerEl.style.background = primary;
         if (sidebarEl) sidebarEl.style.background = primary;
-      } else if (theme === 'dark') {
-        root.style.setProperty('--ypg-header-gradient', '#0b1329');
-        if (headerEl) headerEl.style.background = '#0b1329';
-        if (sidebarEl) sidebarEl.style.background = 'linear-gradient(180deg, #0b1329 0%, #030712 100%)';
       } else {
-        const grad = `linear-gradient(180deg, ${primary} 0%, ${darkPrimary} 100%)`;
-        root.style.setProperty('--ypg-header-gradient', grad);
-        if (headerEl) headerEl.style.background = grad;
-        if (sidebarEl) sidebarEl.style.background = grad;
+        root.style.setProperty('--ypg-header-gradient', '#14161d');
+        if (headerEl) headerEl.style.background = '#14161d';
+        if (sidebarEl) sidebarEl.style.background = '#0f1117';
       }
     }
 

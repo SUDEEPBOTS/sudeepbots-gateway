@@ -650,9 +650,9 @@
           height: 100vh;
           height: 100dvh;
           height: 100%;
-          background: rgba(12, 35, 64, 0.76);
-          backdrop-filter: blur(6px);
-          -webkit-backdrop-filter: blur(6px);
+          background: rgba(11, 13, 18, 0.78);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
           z-index: 2147483640;
           display: flex;
           align-items: center;
@@ -674,9 +674,10 @@
           max-width: 95vw;
           height: 680px;
           max-height: 92vh;
-          background: #ffffff;
-          border-radius: 14px;
-          box-shadow: 0 25px 65px rgba(0, 0, 0, 0.5);
+          background: #14161d;
+          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 16px;
+          box-shadow: 0 24px 56px rgba(0, 0, 0, 0.56);
           overflow: hidden;
           transform: translateY(20px) scale(0.98);
           transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
@@ -697,7 +698,7 @@
           height: 100%;
           border: none;
           flex: 1;
-          background: #ffffff;
+          background: #0b0d12;
           touch-action: auto !important;
         }
         .youpi-checkout-close-btn {
