@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import dns from 'node:dns';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ImapFlow } from 'imapflow';
@@ -78,6 +79,7 @@ export class ImapPoller {
 
     this.host = options.host || process.env.GMAIL_IMAP_HOST || 'imap.gmail.com';
     this.port = options.port || Number(process.env.GMAIL_IMAP_PORT || 993);
+    try { dns.setDefaultResultOrder('ipv4first'); } catch {}
     this.maxAgeMinutes = options.maxAgeMinutes || Number(process.env.MAX_PAYMENT_AGE_MINUTES || 30);
 
     this.observerClient = new PaymentObserverClient({
@@ -180,10 +182,18 @@ export class ImapPoller {
       console.log(`[FamPay/Gmail IMAP Lifecycle] Active: Automated tracking listening for FamPay & UPI credits.`);
       return { success: true, state: 'ACTIVE' };
     } catch (err) {
-      console.warn(`[FamPay/Gmail IMAP Lifecycle] Degraded: Connection failed:`, redactSensitiveData(err.message));
+      const detail = err?.responseText || err?.code || err?.message || String(err || 'Unknown IMAP error');
+      console.warn(`[FamPay/Gmail IMAP Lifecycle] Degraded: Connection failed:`, redactSensitiveData(detail));
       this.lifecycleState = 'DEGRADED';
-      this.degradedReason = 'IMAP_CONNECTION_FAILED';
-      return { success: false, state: 'DEGRADED', reason: err.message };
+      this.degradedReason = `IMAP_CONNECTION_FAILED:${String(detail).slice(0, 80)}`;
+      if (!this._retryBootTimer) {
+        this._retryBootTimer = setTimeout(() => {
+          this._retryBootTimer = null;
+          this.startBootLifecycle().catch(() => {});
+        }, 30000);
+        if (typeof this._retryBootTimer.unref === 'function') this._retryBootTimer.unref();
+      }
+      return { success: false, state: 'DEGRADED', reason: detail };
     }
   }
 

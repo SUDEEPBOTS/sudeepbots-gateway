@@ -30,6 +30,9 @@ console.log(`[✓] Database ready. Default merchant: ${migrationResult.defaultMe
 console.log('[2/2] Starting all gateway services & IMAP poller...');
 const ccPort = Number(process.env.CONTROL_CENTER_PORT || 8090);
 const cc = await startControlCenter(ccPort);
+cc.processManager.on('log', (entry) => {
+  console.log(`[${entry.serviceId}] ${entry.line}`);
+});
 await cc.processManager.startAll();
 
 console.log('[✓] All internal services online.');
