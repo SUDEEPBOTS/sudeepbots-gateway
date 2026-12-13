@@ -9,7 +9,7 @@ services:
 
     envVars:
       - key: NODE_VERSION
-        value: 24.14.0
+        value: "24"
 
       - key: NODE_ENV
         value: production
@@ -21,10 +21,10 @@ services:
         value: "true"
 
       - key: GMAIL_USER
-        value: akidmd269@gmail.com
+        sync: false
 
       - key: GMAIL_APP_PASSWORD
-        value: aidodtrtobsxrinx
+        sync: false
 
       - key: GMAIL_AUTH_MODE
         value: imap
@@ -35,11 +35,20 @@ services:
       - key: RECEIVING_ACCOUNT_ID
         value: 00000000-0000-0000-0000-000000000002
 
+      - key: COIN_STORE_WEBHOOK_SECRET
+        sync: false
+
+      - key: COIN_STORE_WEBHOOK_URL
+        sync: false
+
       - key: DEFAULT_APP_NAME
-        value: "SudeepBots Gateway"
+        value: "Wirefetch Pay"
 
       - key: DEFAULT_MERCHANT_NAME
-        value: "SudeepBots Store"
+        value: "Wirefetch"
 
       - key: CHECKOUT_PUBLIC_URL
-        value: https://pay.yukisbox.com
+        value: https://payment.apiwirefetch.com
+
+      - key: CHECKOUT_FRAME_ANCESTORS
+        value: https://apiwirefetch.com

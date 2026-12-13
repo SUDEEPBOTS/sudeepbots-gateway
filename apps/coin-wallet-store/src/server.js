@@ -390,7 +390,7 @@ export class CoinWalletStoreServer {
       // GET / or /store
       if ((pathname === '/' || pathname === '/store') && (method === 'GET' || method === 'HEAD')) {
         const host = (req.headers.host || '').toLowerCase();
-        if (pathname === '/' && (host.includes('pay.yukisbox.com') || host.startsWith('pay.'))) {
+        if (pathname === '/' && (host.includes('pay.yukisbox.com') || host.startsWith('pay.') || host.startsWith('payment.'))) {
           try { this.testPayHtml = fs.readFileSync(path.join(__dirname, 'test-pay.html'), 'utf8'); } catch {}
           res.writeHead(200, {
             'Content-Type': 'text/html; charset=utf-8',
@@ -614,7 +614,7 @@ export class CoinWalletStoreServer {
             const amount = '2.00';
             const orderId = data.orderId || `FAM-2RS-${Date.now()}`;
             const host = req.headers['x-forwarded-host'] || req.headers.host || '';
-            const proto = req.headers['x-forwarded-proto'] || (host.includes('yukisbox.com') ? 'https' : 'http');
+            const proto = req.headers['x-forwarded-proto'] || (host.includes('yukisbox.com') || host.includes('apiwirefetch.com') || host.includes('onrender.com') ? 'https' : 'http');
             const origin = host ? `${proto}://${host}` : this.publicBaseUrl;
 
             const payment = await this.paymentClient.createPayment({

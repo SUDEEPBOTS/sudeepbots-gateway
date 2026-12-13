@@ -168,9 +168,10 @@ export function runMigrations(targetDb) {
     });
   } else {
     defaultMerchant = existing[0];
+    const desiredWebhookUrl = (process.env.COIN_STORE_WEBHOOK_URL || '').trim();
     if (!defaultMerchant.webhookSecret) {
       merchantRepo.update(defaultMerchant.id, {
-        webhookUrl: 'http://localhost:5000/api/webhook',
+        webhookUrl: desiredWebhookUrl || 'http://localhost:5000/api/webhook',
         webhookSecret: getCoinStoreWebhookSecret()
       });
     } else if (defaultMerchant.webhookSecret === LEGACY_DEFAULT_WEBHOOK_SECRET) {
@@ -178,19 +179,25 @@ export function runMigrations(targetDb) {
       merchantRepo.update(defaultMerchant.id, { webhookSecret: getCoinStoreWebhookSecret() });
       console.warn('[migrate] Rotated the default merchant webhook secret away from the legacy public value. Update your merchant webhook verifier.');
     }
+    if (desiredWebhookUrl && defaultMerchant.webhookUrl !== desiredWebhookUrl) {
+      merchantRepo.update(defaultMerchant.id, { webhookUrl: desiredWebhookUrl });
+    }
   }
 
   // Seed default UPI receiving account if none
   const accountRepo = new ReceivingAccountRepository(db);
   const accounts = accountRepo.findByMerchantId(defaultMerchant.id);
+  const desiredUpiId = (process.env.DEFAULT_MERCHANT_UPI_ID || '').trim();
   if (accounts.length === 0) {
     accountRepo.create({
       id: '00000000-0000-0000-0000-000000000002',
       merchantId: defaultMerchant.id,
-      upiId: 'merchant@upi',
+      upiId: desiredUpiId || 'merchant@upi',
       payeeName: defaultMerchant.businessName,
       isActive: true
     });
+  } else if (desiredUpiId && accounts[0].upiId !== desiredUpiId) {
+    accountRepo.updateAccount(accounts[0].id, { upiId: desiredUpiId });
   }
 
   // Demo customer seeding is opt-in and never carries real personal data.
