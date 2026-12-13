@@ -114,8 +114,8 @@
                   </div>
                 </div>
 
-                <!-- UPI Server Health Indicator & Downtime Warning -->
-                <div class="ypg-server-health-indicator {{SERVER_HEALTH_CLASS}}" id="upiServerHealthIndicator">
+                <!-- UPI Server Health Indicator (Hidden in clean QR view) & Downtime Warning -->
+                <div class="ypg-server-health-indicator {{SERVER_HEALTH_CLASS}}" id="upiServerHealthIndicator" hidden>
                   <span class="ypg-pulse-dot" id="serverPulseDot"></span>
                   <span id="serverStatusLabel">{{SERVER_HEALTH_LABEL}}</span>
                 </div>
@@ -148,7 +148,7 @@
                     <div class="ypg-qr-prompt-title">Scan the QR using any UPI App</div>
 
                     <!-- Brand Logos Row (Zero Fake Offers) -->
-                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:3px 0 6px 0;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:3px 0 6px 0;" class="ypg-qr-logos-wrap">
                       <div class="ypg-upi-logos-row">
                         <div class="ypg-app-icon" title="Google Pay" role="button" tabindex="0" onclick="handleUpiAppClick('Google Pay')"><img src="/icons/gpay.png"
                             onerror="if(window.FALLBACK_ICONS)this.src=window.FALLBACK_ICONS.gpay" alt="GPay" /></div>
@@ -170,12 +170,6 @@
                     <div style="font-size:12px; color:var(--ypg-text-muted); line-height:1.4;">
                       Open any UPI app on your phone to scan and pay directly.
                     </div>
-
-                    <!-- 1-Tap Mobile UPI Intent Launcher (Shown on Mobile, Hidden on PC) -->
-                    <button type="button" class="ypg-btn-upi-mobile-intent" id="btnMobileUpiIntent" onclick="handleOpenUpiIntent()">
-                      <img src="/icons/upi.svg" alt="UPI" style="height:14px; filter:brightness(0) invert(1);" />
-                      <span>Pay via Any UPI App</span>
-                    </button>
                   </div>
                 </div>
                 <!-- UPI Payment Instructions Guide -->

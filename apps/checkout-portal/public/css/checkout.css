@@ -2884,27 +2884,29 @@
       }
 
       .ypg-btn-upi-mobile-intent {
-        display: flex !important;
-        align-items: center;
-        justify-content: center;
-        gap: 8px;
-        width: 100%;
-        padding: 12px 16px;
-        background: var(--ypg-blue, #0b63e5);
-        color: #ffffff;
-        border: none;
-        border-radius: 10px;
-        font-weight: 700;
-        font-size: 14px;
-        cursor: pointer;
-        margin-top: 10px;
-        box-shadow: 0 4px 14px rgba(11, 99, 229, 0.28);
-        transition: transform 0.15s ease, filter 0.15s ease;
+        display: none !important;
       }
 
-      .ypg-btn-upi-mobile-intent:active {
-        transform: scale(0.98);
-        filter: brightness(0.92);
+      .ypg-qr-card-container {
+        flex-direction: column;
+        text-align: center;
+        padding: 20px 16px;
+        gap: 14px;
+      }
+
+      .ypg-qr-image-box {
+        width: 172px;
+        height: 172px;
+        padding: 10px;
+      }
+
+      .ypg-qr-details-col {
+        align-items: center;
+      }
+
+      .ypg-qr-logos-wrap,
+      .ypg-upi-logos-row {
+        justify-content: center;
       }
     }
 
@@ -2938,9 +2940,9 @@
       display: block;
     }
 
-    /* --- UPI SERVER HEALTH INDICATOR & DOWNTIME ALERT --- */
+    /* --- UPI SERVER HEALTH INDICATOR (Hidden cleanly in minimal QR UI) & DOWNTIME ALERT --- */
     .ypg-server-health-indicator {
-      display: inline-flex;
+      display: none !important;
       align-items: center;
       gap: 6px;
       padding: 4px 10px;

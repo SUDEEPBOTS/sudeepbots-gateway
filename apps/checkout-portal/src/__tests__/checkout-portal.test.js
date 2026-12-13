@@ -163,12 +163,12 @@ describe('Checkout Portal Integration Tests', () => {
       assert.ok(res.text.includes('id="serverStatusLabel"'));
       assert.ok(res.text.includes('id="serverDowntimeAlert"'));
 
-      // Verify Play Store icons are referenced and interactive
+      // Verify Play Store icons are referenced and blue mobile Pay via Any button is removed
       assert.ok(res.text.includes('/icons/gpay.png'));
       assert.ok(res.text.includes('/icons/phonepe.png'));
       assert.ok(res.text.includes('/icons/paytm.png'));
       assert.ok(res.text.includes('handleUpiAppClick'));
-      assert.ok(res.text.includes('id="btnMobileUpiIntent"'));
+      assert.equal(res.text.includes('id="btnMobileUpiIntent"'), false);
 
       // DOM hierarchy invariant: No redundant nested <div class="ypg-body">
       assert.equal(res.text.includes('<div class="ypg-body">'), false);
