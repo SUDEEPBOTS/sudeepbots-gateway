@@ -267,6 +267,8 @@ describe('Checkout Portal Integration Tests', () => {
       assert.ok(html.includes('safeStorageGet'));
       assert.ok(html.includes('resetAndRegister'));
       assert.ok(html.includes('isStaleDeviceError'));
+      assert.ok(html.includes("btnReturn.target = '_top'"));
+      assert.ok(html.includes("event: 'youpi.close'"));
     });
   });
 });
