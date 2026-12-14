@@ -265,6 +265,8 @@ describe('Checkout Portal Integration Tests', () => {
       assert.ok(html.includes('id="btnVerifyUtr"'));
       assert.ok(html.includes('submitUtrLookup'));
       assert.ok(html.includes('safeStorageGet'));
+      assert.ok(html.includes('resetAndRegister'));
+      assert.ok(html.includes('isStaleDeviceError'));
     });
   });
 });

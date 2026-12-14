@@ -1498,8 +1498,39 @@
         }
 
         return { deviceId: null, deviceToken: null };
+      },
+
+      async clearStoredDevice() {
+        this.currentDeviceId = null;
+        this.currentDeviceToken = null;
+        safeStorageRemove('ypg_device_id');
+        safeStorageRemove('ypg_device_token');
+        try {
+          const db = await this.openDb();
+          if (db) {
+            const tx = db.transaction(this.storeName, 'readwrite');
+            tx.objectStore(this.storeName).delete('primary_device');
+          }
+        } catch {}
+      },
+
+      async resetAndRegister() {
+        await this.clearStoredDevice();
+        return Promise.race([
+          this.getOrRegister().catch(() => ({ deviceId: null, deviceToken: null })),
+          new Promise((r) => setTimeout(() => r({ deviceId: null, deviceToken: null }), 1200))
+        ]);
       }
     };
+
+    function isStaleDeviceError(data) {
+      const err = String(data?.error || '').toUpperCase();
+      const code = String(data?.code || '').toUpperCase();
+      return (
+        ['DEVICE_REVOKED', 'DEVICE_TOKEN_INVALID', 'DEVICE_ID_REQUIRED'].includes(code) ||
+        ['DEVICE_REVOKED', 'DEVICE_TOKEN_INVALID', 'DEVICE_ID_REQUIRED'].includes(err)
+      );
+    }
 
     function getApiHeaders(customHeaders = {}) {
       const headers = { ...customHeaders };
@@ -1535,7 +1566,7 @@
       }
     }
 
-    async function loadState() {
+    async function loadState(allowDeviceRefresh = true) {
       try {
         await Promise.race([
           DeviceIdentity.getOrRegister().catch(() => ({})),
@@ -1545,6 +1576,11 @@
 
         const res = await fetch(`${API_BASE}/api/v1/checkout/${PAYMENT_ID}/state`, { headers });
         const data = await res.json().catch(() => ({}));
+
+        if (res.status === 409 && isStaleDeviceError(data) && allowDeviceRefresh) {
+          await DeviceIdentity.resetAndRegister();
+          return loadState(false);
+        }
 
         if (res.status === 409 || data.error === 'DUPLICATE_SESSION_DETECTED') {
           renderDuplicateSession(data);
@@ -2794,7 +2830,7 @@
     // --- SINGLE ACTIVE PAYMENT SESSION CONFLICT RESOLUTION ---
     let activeConflictSessionId = null;
 
-    async function executeRetryNewPayment() {
+    async function executeRetryNewPayment(allowDeviceRefresh = true) {
       try {
         const btn = document.getElementById('btnEndSessionAndStartNew');
         if (btn) {
@@ -2821,7 +2857,11 @@
           await loadState();
         } else {
           const err = await res.json().catch(() => ({}));
-          alert(err.error || 'Failed to retry payment');
+          if (res.status === 409 && isStaleDeviceError(err) && allowDeviceRefresh) {
+            await DeviceIdentity.resetAndRegister();
+            return executeRetryNewPayment(false);
+          }
+          alert(err.message || err.error || 'Failed to retry payment');
           if (btn) {
             btn.disabled = false;
             btn.textContent = 'END SESSION & START NEW PAYMENT';
@@ -2956,7 +2996,7 @@
       });
     }
 
-    async function handleEndAndStartNewPayment() {
+    async function handleEndAndStartNewPayment(allowDeviceRefresh = true) {
       const btn = document.getElementById('btnEndAndRestartPayment') || document.getElementById('btnFailedAction');
       if (btn) {
         btn.disabled = true;
@@ -2979,12 +3019,20 @@
           })
         });
 
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
+        if ((res.status === 409 || res.status === 403) && isStaleDeviceError(data) && allowDeviceRefresh) {
+          await DeviceIdentity.resetAndRegister();
+          return handleEndAndStartNewPayment(false);
+        }
         if (data.success && (data.checkoutUrl || data.newSessionId)) {
-          const targetUrl = data.checkoutUrl || `/checkout/${data.newSessionId}`;
+          let targetUrl = data.checkoutUrl || `/checkout/${data.newSessionId}`;
+          const curTheme = new URLSearchParams(window.location.search).get('theme');
+          if (curTheme && !targetUrl.includes('theme=')) {
+            targetUrl += (targetUrl.includes('?') ? '&' : '?') + 'theme=' + encodeURIComponent(curTheme);
+          }
           window.location.href = targetUrl;
         } else {
-          alert(data.error || 'Failed to start new payment session. Please try again.');
+          alert(data.message || data.error || 'Failed to start new payment session. Please try again.');
           if (btn) {
             btn.disabled = false;
             btn.innerHTML = '<span>END SESSION &amp; START NEW PAYMENT</span>';
