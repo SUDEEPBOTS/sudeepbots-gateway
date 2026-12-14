@@ -50,6 +50,9 @@ export class WebhookEngine {
     if (typeof metadataVal === 'string') {
       try { metadataVal = JSON.parse(metadataVal); } catch { metadataVal = {}; }
     }
+    if (!utr && metadataVal?.utr) {
+      utr = metadataVal.utr;
+    }
 
     return {
       event: publicOutcome,

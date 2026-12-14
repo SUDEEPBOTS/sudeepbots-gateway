@@ -439,6 +439,14 @@ export function registerPaymentRoutes(server, ctx) {
       ? toPublicOutcome(session.status)
       : session.status;
 
+    let sessionUtr = session.metadata?.utr || '';
+    if (!sessionUtr && session.attributedObservationId && ctx.obsRepo?.findById) {
+      try {
+        const obs = ctx.obsRepo.findById(session.attributedObservationId);
+        if (obs?.bankReferenceNumber) sessionUtr = obs.bankReferenceNumber;
+      } catch {}
+    }
+
     // Fields any payment-id holder may read. Everything else is merchant-private: the raw
     // state machine status, verification internals, merchant metadata and the return URL.
     const publicView = {
@@ -450,6 +458,7 @@ export function registerPaymentRoutes(server, ctx) {
       status: publicStatus,
       settlementState: settlementStateFor(publicStatus),
       method: session.method,
+      utr: String(sessionUtr || ''),
       completedAt: session.completedAt ? session.completedAt.toISOString() : null
     };
 

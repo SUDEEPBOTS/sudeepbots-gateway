@@ -116,6 +116,8 @@ export function serializeForScript(value) {
 
 // Placeholders that land inside a <script> block rather than HTML markup.
 const SCRIPT_PLACEHOLDERS = new Set(['PAYMENT_ID', 'API_BASE_URL', 'AMOUNT']);
+// JSON serialized with serializeForScript() already escapes `<`, `>`, `&`, line separators.
+const RAW_SCRIPT_PLACEHOLDERS = new Set(['INITIAL_STATE_JSON']);
 
 /**
  * Replaces {{PLACEHOLDER}} tokens in the checkout template.
@@ -128,6 +130,7 @@ export function renderTemplate(template, values) {
   return template.replace(/\{\{([A-Z0-9_]+)\}\}/g, (match, key) => {
     if (!Object.prototype.hasOwnProperty.call(values, key)) return match;
     const value = values[key];
+    if (RAW_SCRIPT_PLACEHOLDERS.has(key)) return String(value ?? '');
     return SCRIPT_PLACEHOLDERS.has(key) ? escapeJsString(value) : escapeHtml(value);
   });
 }
@@ -376,7 +379,7 @@ export class CheckoutServer {
           const contentType = ext === '.png' ? 'image/png' : ext === '.svg' ? 'image/svg+xml' : 'image/jpeg';
           res.writeHead(200, {
             'Content-Type': contentType,
-            'Cache-Control': 'public, max-age=86400',
+            'Cache-Control': 'public, max-age=60',
             'Access-Control-Allow-Origin': '*'
           });
           fs.createReadStream(iconPath).pipe(res);
@@ -398,7 +401,7 @@ export class CheckoutServer {
           const contentType = assetFolder === 'css' ? 'text/css; charset=utf-8' : 'application/javascript; charset=utf-8';
           res.writeHead(200, {
             'Content-Type': contentType,
-            'Cache-Control': 'public, max-age=86400',
+            'Cache-Control': 'public, max-age=60',
             'Access-Control-Allow-Origin': '*'
           });
           fs.createReadStream(assetPath).pipe(res);

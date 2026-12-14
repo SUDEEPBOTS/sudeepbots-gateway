@@ -172,6 +172,26 @@
                     </div>
                   </div>
                 </div>
+                <!-- UTR Lookup Card -->
+                <div class="ypg-utr-lookup-card" id="utrLookupBox">
+                  <label class="ypg-utr-label" for="utrLookupInput">UTR Lookup</label>
+                  <div class="ypg-utr-row">
+                    <input
+                      type="text"
+                      id="utrLookupInput"
+                      class="ypg-utr-input"
+                      maxlength="24"
+                      autocomplete="off"
+                      autocapitalize="characters"
+                      placeholder="Enter 12-digit UTR / Ref ID"
+                      aria-label="Enter 12-digit UTR or Reference ID"
+                    />
+                    <button type="button" id="btnVerifyUtr" class="ypg-utr-btn" onclick="submitUtrLookup()">
+                      Verify UTR
+                    </button>
+                  </div>
+                  <div id="utrLookupMsg" class="ypg-utr-msg" hidden></div>
+                </div>
                 <!-- UPI Payment Instructions Guide -->
                 <div class="ypg-instructions-card">
                   <div class="ypg-instruction-step">

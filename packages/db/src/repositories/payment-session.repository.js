@@ -274,6 +274,12 @@ export class PaymentSessionRepository {
       if (options.reason) {
         metadata = { ...metadata, cancelledReason: options.reason };
       }
+      if (options.utr) {
+        metadata = { ...metadata, utr: options.utr };
+      }
+      if (options.testUtrVerified) {
+        metadata = { ...metadata, testUtrVerified: true };
+      }
       if (options.replacedByDeviceId) {
         metadata = { ...metadata, replacedByDeviceId: options.replacedByDeviceId };
       }

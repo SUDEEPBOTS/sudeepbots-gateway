@@ -243,5 +243,28 @@ describe('Checkout Portal Integration Tests', () => {
       const closeDivs = (workspaceSlice.match(/<\/div>/g) || []).length;
       assert.equal(openDivs, closeDivs, `ypg-pc-workspace must have balanced <div> (${openDivs}) and </div> (${closeDivs}) tags so ypgStickyFooter is not ejected as a 3rd flex column on macOS/iOS`);
     });
+
+    test('renders raw JSON in #ypgInitialState, includes UTR lookup UI, and uses safeStorageGet wrappers', async () => {
+      const portalServer = new CheckoutServer();
+      const html = portalServer.renderHtml('pay_ssr_test', {
+        paymentId: 'pay_ssr_test',
+        merchantName: 'Wirefetch',
+        amount: '29.00',
+        status: 'INITIATED'
+      });
+
+      const match = html.match(/<script id="ypgInitialState" type="application\/json">([\s\S]*?)<\/script>/);
+      assert.ok(match && match[1], 'Expected ypgInitialState script block');
+      assert.equal(match[1].includes('&quot;'), false, 'INITIAL_STATE_JSON must not HTML-escape quotes');
+      const parsed = JSON.parse(match[1]);
+      assert.equal(parsed.merchantName, 'Wirefetch');
+      assert.equal(parsed.amount, '29.00');
+
+      assert.ok(html.includes('id="utrLookupBox"'));
+      assert.ok(html.includes('id="utrLookupInput"'));
+      assert.ok(html.includes('id="btnVerifyUtr"'));
+      assert.ok(html.includes('submitUtrLookup'));
+      assert.ok(html.includes('safeStorageGet'));
+    });
   });
 });

@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>{{MERCHANT_NAME}} · {{APP_NAME}} Checkout</title>
-  <link rel="stylesheet" href="/css/checkout.css">
+  <link rel="stylesheet" href="/css/checkout.css?v=4">
 </head>
 
 <body>
@@ -45,9 +45,25 @@
     const STORAGE_KEY_ACTIVE = 'youpi.customer.activeId';
     const MAX_IDENTITY_AGE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days (maximum 1 week)
 
+    function safeStorageGet(k) {
+      try { return window.localStorage ? window.localStorage.getItem(k) : null; } catch { return null; }
+    }
+    function safeStorageSet(k, v) {
+      try { if (window.localStorage) window.localStorage.setItem(k, v); } catch {}
+    }
+    function safeStorageRemove(k) {
+      try { if (window.localStorage) window.localStorage.removeItem(k); } catch {}
+    }
+    function safeSessionGet(k) {
+      try { return window.sessionStorage ? window.sessionStorage.getItem(k) : null; } catch { return null; }
+    }
+    function safeSessionSet(k, v) {
+      try { if (window.sessionStorage) window.sessionStorage.setItem(k, v); } catch {}
+    }
+
     function getPreservedIdentity() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_IDENTITY);
+        const raw = safeStorageGet(STORAGE_KEY_IDENTITY);
         if (!raw) return null;
         const data = JSON.parse(raw);
         if (!data || !data.customer) {
@@ -78,7 +94,7 @@
           mobileNumber: cust.mobileNumber || cust.phoneNumber || '',
           status: cust.status || 'ACTIVE'
         };
-        const resolvedToken = token || activeToken || localStorage.getItem('ypg_customer_token') || null;
+        const resolvedToken = token || activeToken || safeStorageGet('ypg_customer_token') || null;
         const payload = {
           customer: cleanCust,
           token: resolvedToken,
@@ -86,22 +102,22 @@
           expiresAt: now + MAX_IDENTITY_AGE_MS
         };
         // 1. Preserve 1-week identity
-        localStorage.setItem(STORAGE_KEY_IDENTITY, JSON.stringify(payload));
+        safeStorageSet(STORAGE_KEY_IDENTITY, JSON.stringify(payload));
         // 2. Strict single-user saved account store
-        localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify([cleanCust]));
-        localStorage.setItem(STORAGE_KEY_ACTIVE, cust.id);
+        safeStorageSet(STORAGE_KEY_ACCOUNTS, JSON.stringify([cleanCust]));
+        safeStorageSet(STORAGE_KEY_ACTIVE, cust.id);
         if (resolvedToken) {
-          localStorage.setItem('ypg_customer_token', resolvedToken);
+          safeStorageSet('ypg_customer_token', resolvedToken);
         }
       } catch { }
     }
 
     function clearPreservedIdentity() {
       try {
-        localStorage.removeItem(STORAGE_KEY_IDENTITY);
-        localStorage.removeItem(STORAGE_KEY_ACCOUNTS);
-        localStorage.removeItem(STORAGE_KEY_ACTIVE);
-        localStorage.removeItem('ypg_customer_token');
+        safeStorageRemove(STORAGE_KEY_IDENTITY);
+        safeStorageRemove(STORAGE_KEY_ACCOUNTS);
+        safeStorageRemove(STORAGE_KEY_ACTIVE);
+        safeStorageRemove('ypg_customer_token');
       } catch { }
     }
 
@@ -349,7 +365,7 @@
         if (preserved && preserved.customer) {
           return [preserved.customer];
         }
-        const raw = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
+        const raw = safeStorageGet(STORAGE_KEY_ACCOUNTS);
         if (!raw) return [];
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed) || parsed.length === 0) return [];
@@ -467,7 +483,7 @@
     }
 
     function skipAuthAndPayAsGuest() {
-      sessionStorage.setItem('ypg_guest_mode', 'true');
+      safeSessionSet('ypg_guest_mode', 'true');
       setGatewayAuthMode(false);
       updateCustomerDisplay(null);
       fetch(`${API_BASE}/api/v1/checkout/${PAYMENT_ID}/guest`, {
@@ -1296,15 +1312,30 @@
             resolve(null);
             return;
           }
-          const req = window.indexedDB.open(this.dbName, 1);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains(this.storeName)) {
-              db.createObjectStore(this.storeName, { keyPath: 'id' });
-            }
-          };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => resolve(null);
+          let settled = false;
+          const timer = setTimeout(() => {
+            if (!settled) { settled = true; resolve(null); }
+          }, 700);
+          try {
+            const req = window.indexedDB.open(this.dbName, 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains(this.storeName)) {
+                db.createObjectStore(this.storeName, { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = () => {
+              clearTimeout(timer);
+              if (!settled) { settled = true; resolve(req.result); }
+            };
+            req.onerror = () => {
+              clearTimeout(timer);
+              if (!settled) { settled = true; resolve(null); }
+            };
+          } catch {
+            clearTimeout(timer);
+            if (!settled) { settled = true; resolve(null); }
+          }
         });
       },
 
@@ -1313,11 +1344,26 @@
           const db = await this.openDb();
           if (!db) return null;
           return new Promise((resolve) => {
-            const tx = db.transaction(this.storeName, 'readonly');
-            const store = tx.objectStore(this.storeName);
-            const req = store.get('primary_device');
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => resolve(null);
+            let settled = false;
+            const timer = setTimeout(() => {
+              if (!settled) { settled = true; resolve(null); }
+            }, 700);
+            try {
+              const tx = db.transaction(this.storeName, 'readonly');
+              const store = tx.objectStore(this.storeName);
+              const req = store.get('primary_device');
+              req.onsuccess = () => {
+                clearTimeout(timer);
+                if (!settled) { settled = true; resolve(req.result || null); }
+              };
+              req.onerror = () => {
+                clearTimeout(timer);
+                if (!settled) { settled = true; resolve(null); }
+              };
+            } catch {
+              clearTimeout(timer);
+              if (!settled) { settled = true; resolve(null); }
+            }
           });
         } catch {
           return null;
@@ -1379,16 +1425,16 @@
         }
 
         // 1. Check local storage / session cache first
-        let cachedId = localStorage.getItem('ypg_device_id');
-        let cachedToken = localStorage.getItem('ypg_device_token');
+        let cachedId = safeStorageGet('ypg_device_id');
+        let cachedToken = safeStorageGet('ypg_device_token');
 
         // 2. Check IndexedDB persistent store
         const stored = await this.getStoredRecord();
         if (stored?.deviceId) {
           this.currentDeviceId = stored.deviceId;
           this.currentDeviceToken = stored.deviceToken;
-          localStorage.setItem('ypg_device_id', stored.deviceId);
-          if (stored.deviceToken) localStorage.setItem('ypg_device_token', stored.deviceToken);
+          safeStorageSet('ypg_device_id', stored.deviceId);
+          if (stored.deviceToken) safeStorageSet('ypg_device_token', stored.deviceToken);
           return { deviceId: stored.deviceId, deviceToken: stored.deviceToken };
         }
 
@@ -1435,8 +1481,8 @@
           if (data?.deviceId) {
             this.currentDeviceId = data.deviceId;
             this.currentDeviceToken = data.deviceToken;
-            localStorage.setItem('ypg_device_id', data.deviceId);
-            if (data.deviceToken) localStorage.setItem('ypg_device_token', data.deviceToken);
+            safeStorageSet('ypg_device_id', data.deviceId);
+            if (data.deviceToken) safeStorageSet('ypg_device_token', data.deviceToken);
 
             await this.saveRecord({
               deviceId: data.deviceId,
@@ -1463,7 +1509,7 @@
       if (typeof DeviceIdentity !== 'undefined' && DeviceIdentity?.currentDeviceToken) {
         headers['X-Device-Token'] = DeviceIdentity.currentDeviceToken;
       }
-      const token = activeToken || (getPreservedIdentity()?.token) || localStorage.getItem('ypg_customer_token');
+      const token = activeToken || (getPreservedIdentity()?.token) || safeStorageGet('ypg_customer_token');
       if (token) {
         headers['Authorization'] = `Bearer ${token}`;
         headers['x-customer-token'] = token;
@@ -1471,9 +1517,30 @@
       return headers;
     }
 
+    function showCheckoutFallbackError(title, desc) {
+      const gwEl = document.getElementById('paymentGatewayInterface');
+      if (gwEl) gwEl.hidden = false;
+      const failedView = document.getElementById('viewFailedContent');
+      if (failedView) {
+        failedView.hidden = false;
+        const titleEl = document.getElementById('failedTitleText');
+        const descEl = document.getElementById('failedDescriptionText');
+        const retryBtn = document.getElementById('btnFailedAction');
+        if (titleEl && title) titleEl.textContent = title;
+        if (descEl && desc) descEl.textContent = desc;
+        if (retryBtn) {
+          retryBtn.textContent = 'Retry';
+          retryBtn.onclick = () => loadState();
+        }
+      }
+    }
+
     async function loadState() {
       try {
-        await DeviceIdentity.getOrRegister();
+        await Promise.race([
+          DeviceIdentity.getOrRegister().catch(() => ({})),
+          new Promise((r) => setTimeout(r, 1200))
+        ]);
         const headers = getApiHeaders();
 
         const res = await fetch(`${API_BASE}/api/v1/checkout/${PAYMENT_ID}/state`, { headers });
@@ -1486,6 +1553,9 @@
         }
 
         if (!res.ok) {
+          if (!state) {
+            showCheckoutFallbackError('Unable to load checkout', data.error || 'Please retry or return to Wirefetch.');
+          }
           dismissSplashScreen();
           return;
         }
@@ -1494,6 +1564,9 @@
         dismissSplashScreen();
       } catch (e) {
         console.warn('loadState error:', e);
+        if (!state) {
+          showCheckoutFallbackError('Connection interrupted', 'Could not reach checkout gateway. Check your connection and retry.');
+        }
         dismissSplashScreen();
       }
     }
@@ -1531,7 +1604,9 @@
     }
 
     function applyContrastPreference() {
+      const requestedMode = new URLSearchParams(window.location.search).get('theme');
       if (isHighContrast()) document.documentElement.setAttribute('data-theme', 'checkout-hc');
+      else if (requestedMode === 'light') document.documentElement.setAttribute('data-theme', 'light');
       else document.documentElement.removeAttribute('data-theme');
     }
 
@@ -2154,7 +2229,7 @@
         (data.status !== 'INITIATED' || Boolean(activeToken))
       );
 
-      const isGuestMode = sessionStorage.getItem('ypg_guest_mode') === 'true';
+      const isGuestMode = safeSessionGet('ypg_guest_mode') === 'true';
       const forceCustomerAuth = Boolean(data.branding?.forceCustomerAuth);
 
       if (!hasCustomer && forceCustomerAuth && !isGuestMode) {
@@ -2652,6 +2727,54 @@
       openCancelPaymentModal();
     });
 
+    // --- UTR LOOKUP VERIFICATION ---
+    async function submitUtrLookup() {
+      const input = document.getElementById('utrLookupInput');
+      const btn = document.getElementById('btnVerifyUtr');
+      const msgEl = document.getElementById('utrLookupMsg');
+      const rawUtr = String(input ? input.value : '').trim().toUpperCase();
+
+      const setUtrMsg = (text, ok) => {
+        if (!msgEl) return;
+        msgEl.textContent = text;
+        msgEl.className = 'ypg-utr-msg ' + (ok ? 'is-ok' : 'is-err');
+        msgEl.hidden = !text;
+      };
+
+      if (!/^[A-Z0-9]{10,24}$/.test(rawUtr)) {
+        setUtrMsg('Enter a valid 10 to 24 character UTR / Reference ID.', false);
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Checking...';
+      }
+      setUtrMsg('', true);
+
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/checkout/${PAYMENT_ID}/verify-utr`, {
+          method: 'POST',
+          headers: getApiHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ utr: rawUtr })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.verified) {
+          setUtrMsg('Payment verified. Updating status...', true);
+          await loadState();
+        } else {
+          setUtrMsg(data.error || data.message || 'UTR not matched yet. Retry shortly.', false);
+        }
+      } catch {
+        setUtrMsg('Network error while checking UTR. Please try again.', false);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Verify UTR';
+        }
+      }
+    }
+
     // --- MANUAL PAYMENT DONE VERIFICATION ---
     async function submitPaymentDone() {
       openProcessingModal('Processing your payment', 'This will only take a few seconds.');
@@ -2683,7 +2806,7 @@
           if (DeviceIdentity.currentDeviceId) headers['X-Device-Id'] = DeviceIdentity.currentDeviceId;
           if (DeviceIdentity.currentDeviceToken) headers['X-Device-Token'] = DeviceIdentity.currentDeviceToken;
         }
-        const token = activeToken || localStorage.getItem('ypg_customer_token');
+        const token = activeToken || safeStorageGet('ypg_customer_token');
         if (token) {
           headers['Authorization'] = `Bearer ${token}`;
           headers['x-customer-token'] = token;
@@ -3056,11 +3179,21 @@
     const bootPreserved = getPreservedIdentity();
     if (bootPreserved && bootPreserved.customer) {
       activeCustomer = bootPreserved.customer;
-      activeToken = bootPreserved.token || localStorage.getItem('ypg_customer_token') || null;
+      activeToken = bootPreserved.token || safeStorageGet('ypg_customer_token') || null;
       updateCustomerDisplay(activeCustomer);
     } else {
       activeCustomer = null;
       activeToken = null;
+    }
+
+    const utrInputEl = document.getElementById('utrLookupInput');
+    if (utrInputEl) {
+      utrInputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          submitUtrLookup();
+        }
+      });
     }
 
     try {

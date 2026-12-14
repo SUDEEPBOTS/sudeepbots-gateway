@@ -1,5 +1,5 @@
 import { HttpServer } from '../server.js';
-import { toRupeesString, buildUpiUri, PaymentStatus, PaymentMethod, UPI_PROVIDERS, isInternalServiceRequest, isValidTransition, getObserverToken } from '@youpi/common';
+import { toRupeesString, buildUpiUri, PaymentStatus, PaymentMethod, UPI_PROVIDERS, isInternalServiceRequest, isValidTransition, getObserverToken, safeEqual } from '@youpi/common';
 import { validateSessionDeviceAccess, verifyRegisteredDeviceCredentials } from '@youpi/core';
 import { isAdminRequest, isPaymentOwner } from '../auth-guard.js';
 
@@ -1107,6 +1107,126 @@ export function registerCheckoutRoutes(server, ctx) {
       paymentId: session.id,
       status: session.status,
       timeRemainingSeconds: 0
+    });
+  });
+
+  // POST /api/v1/checkout/:id/verify-utr
+  server.post('/api/v1/checkout/:id/verify-utr', async (req, res, params) => {
+    const body = await HttpServer.parseBody(req).catch(() => ({}));
+    const cleanUtr = String(body?.utr || '').trim().toUpperCase();
+    if (!/^[A-Z0-9]{10,24}$/.test(cleanUtr)) {
+      HttpServer.json(res, 400, { verified: false, error: 'Enter a valid 10-24 character UPI UTR / Reference ID.' });
+      return;
+    }
+
+    const session = ctx.sessionRepo.findById(params.id);
+    if (!session) {
+      HttpServer.json(res, 404, { verified: false, error: `Payment session not found: ${params.id}` });
+      return;
+    }
+
+    const deviceAccess = checkSessionDeviceAccess(session, req, body, ctx);
+    if (!deviceAccess.allowed) {
+      HttpServer.json(res, deviceAccess.statusCode || 409, deviceAccess.body);
+      return;
+    }
+
+    if ([PaymentStatus.OBSERVED_SUCCESS, PaymentStatus.RECONCILED, PaymentStatus.SUCCESS].includes(session.status)) {
+      HttpServer.json(res, 200, {
+        verified: true,
+        paymentId: session.id,
+        status: session.status,
+        utr: cleanUtr
+      });
+      return;
+    }
+
+    const now = Date.now();
+    if (session.status === PaymentStatus.ACTIVE && session.expiresAt && session.expiresAt.getTime() <= now) {
+      ctx.sessionRepo.transitionToTerminal(session.id, PaymentStatus.EXPIRED);
+      if (session.receivingAccountId) {
+        ctx.queueEngine.promoteNext(session.receivingAccountId);
+      }
+      server.broadcastSse(session.id, 'status_change', { status: PaymentStatus.EXPIRED });
+      HttpServer.json(res, 400, { verified: false, error: 'Payment session has expired.' });
+      return;
+    }
+
+    if (CLOSED_CHECKOUT_STATES.includes(session.status)) {
+      HttpServer.json(res, 400, { verified: false, error: `Payment session is closed (${session.status}).` });
+      return;
+    }
+
+    // Env-gated sandbox test UTR (disabled unless SANDBOX_TEST_UTR is explicitly configured)
+    const testUtr = String(process.env.SANDBOX_TEST_UTR || '').trim().toUpperCase();
+    if (testUtr && safeEqual(cleanUtr, testUtr)) {
+      ctx.sessionRepo.transitionToTerminal(session.id, PaymentStatus.OBSERVED_SUCCESS, {
+        utr: cleanUtr,
+        testUtrVerified: true
+      });
+      if (ctx.eventEmitter) {
+        ctx.eventEmitter.emit('PAYMENT.OBSERVED_SUCCESS', {
+          paymentId: session.id,
+          verificationLevel: 2,
+          verificationTag: 'TEST_UTR_VERIFIED',
+          sources: ['TEST_UTR']
+        });
+      }
+      HttpServer.json(res, 200, {
+        verified: true,
+        paymentId: session.id,
+        status: PaymentStatus.OBSERVED_SUCCESS,
+        utr: cleanUtr,
+        testMode: true
+      });
+      return;
+    }
+
+    const obsRow = ctx.obsRepo?.db?.queryOne
+      ? ctx.obsRepo.db.queryOne(
+          'SELECT * FROM payment_observations WHERE UPPER(bank_reference_number) = ? LIMIT 1',
+          [cleanUtr]
+        )
+      : null;
+
+    if (!obsRow) {
+      HttpServer.json(res, 404, {
+        verified: false,
+        error: 'No bank credit found for this UTR yet. Wait a few seconds after paying and try again.'
+      });
+      return;
+    }
+
+    if (obsRow.attributed_payment_id && obsRow.attributed_payment_id !== session.id) {
+      HttpServer.json(res, 409, { verified: false, error: 'This UTR is already linked to another payment.' });
+      return;
+    }
+
+    if (Number(obsRow.amount_paise) !== Number(session.amountPaise)) {
+      HttpServer.json(res, 409, { verified: false, error: 'Paid amount for this UTR does not match checkout amount.' });
+      return;
+    }
+
+    ctx.obsRepo.markAttributed(obsRow.id, session.id);
+    ctx.sessionRepo.transitionToTerminal(session.id, PaymentStatus.OBSERVED_SUCCESS, {
+      attributedObservationId: obsRow.id,
+      utr: cleanUtr
+    });
+    if (ctx.eventEmitter) {
+      ctx.eventEmitter.emit('PAYMENT.OBSERVED_SUCCESS', {
+        paymentId: session.id,
+        observationId: obsRow.id,
+        verificationLevel: 2,
+        verificationTag: 'UTR_MATCHED',
+        sources: ['UTR_LOOKUP']
+      });
+    }
+
+    HttpServer.json(res, 200, {
+      verified: true,
+      paymentId: session.id,
+      status: PaymentStatus.OBSERVED_SUCCESS,
+      utr: cleanUtr
     });
   });
 
